@@ -1,0 +1,1540 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BitForge — Bitcoin Mining Platform</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root {
+    --bg-primary: #050810;
+    --bg-secondary: #080d1a;
+    --bg-card: rgba(255,255,255,0.04);
+    --bg-card-hover: rgba(255,255,255,0.07);
+    --border: rgba(255,255,255,0.08);
+    --border-glow: rgba(247,147,26,0.3);
+    --btc: #f7931a;
+    --btc-dim: rgba(247,147,26,0.15);
+    --btc-glow: 0 0 30px rgba(247,147,26,0.4);
+    --cyan: #00d4ff;
+    --cyan-dim: rgba(0,212,255,0.12);
+    --purple: #8b5cf6;
+    --purple-dim: rgba(139,92,246,0.12);
+    --green: #10b981;
+    --green-dim: rgba(16,185,129,0.12);
+    --red: #ef4444;
+    --text-primary: #f0f4ff;
+    --text-secondary: rgba(240,244,255,0.55);
+    --text-muted: rgba(240,244,255,0.3);
+    --sidebar-w: 240px;
+    --radius: 16px;
+    --radius-sm: 10px;
+    --transition: 0.25s cubic-bezier(0.4,0,0.2,1);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── LOADING SCREEN ── */
+  #loading-screen {
+    position: fixed; inset: 0;
+    background: var(--bg-primary);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    z-index: 9999;
+    transition: opacity 0.6s ease, visibility 0.6s ease;
+  }
+  #loading-screen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+
+  .loader-logo {
+    font-size: 2.2rem; font-weight: 700; letter-spacing: -1px;
+    background: linear-gradient(135deg, var(--btc), #ffd97d);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    margin-bottom: 12px;
+  }
+  .loader-sub { color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 40px; letter-spacing: 2px; text-transform: uppercase; }
+
+  .loader-bar-wrap {
+    width: 200px; height: 3px; background: var(--border);
+    border-radius: 99px; overflow: hidden;
+  }
+  .loader-bar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, var(--btc), #ffd97d);
+    border-radius: 99px;
+    animation: load-fill 1.8s ease forwards;
+    box-shadow: var(--btc-glow);
+  }
+  @keyframes load-fill { to { width: 100%; } }
+
+  /* ── PARTICLES ── */
+  #particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .particle {
+    position: absolute; border-radius: 50%;
+    animation: float-p linear infinite;
+    opacity: 0;
+  }
+  @keyframes float-p {
+    0% { transform: translateY(110vh) scale(0); opacity: 0; }
+    10% { opacity: 1; }
+    90% { opacity: 0.6; }
+    100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+  }
+
+  /* ── LAYOUT ── */
+  #app { display: flex; min-height: 100vh; position: relative; z-index: 1; }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    width: var(--sidebar-w);
+    background: rgba(8,13,26,0.95);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    position: fixed; top: 0; left: 0; bottom: 0;
+    z-index: 100;
+    backdrop-filter: blur(20px);
+    transition: transform var(--transition);
+  }
+
+  .sidebar-logo {
+    padding: 28px 24px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-text {
+    font-size: 1.4rem; font-weight: 700; letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--btc), #ffd97d);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .logo-badge {
+    display: inline-block; font-size: 0.6rem; background: var(--btc-dim);
+    color: var(--btc); border: 1px solid var(--border-glow);
+    padding: 2px 7px; border-radius: 99px; letter-spacing: 1px;
+    text-transform: uppercase; margin-left: 6px; vertical-align: middle;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .sidebar-nav { padding: 16px 12px; flex: 1; }
+
+  .nav-label {
+    font-size: 0.65rem; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--text-muted); padding: 8px 12px 6px; font-weight: 600;
+  }
+
+  .nav-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 11px 14px; border-radius: var(--radius-sm);
+    cursor: pointer; font-size: 0.9rem; font-weight: 500;
+    color: var(--text-secondary);
+    transition: all var(--transition);
+    margin-bottom: 2px; position: relative; overflow: hidden;
+    border: 1px solid transparent;
+    user-select: none;
+  }
+  .nav-item::before {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(135deg, var(--btc-dim), transparent);
+    opacity: 0; transition: opacity var(--transition);
+  }
+  .nav-item:hover { color: var(--text-primary); border-color: var(--border); }
+  .nav-item:hover::before { opacity: 1; }
+  .nav-item.active {
+    color: var(--btc); border-color: var(--border-glow);
+    background: var(--btc-dim);
+    box-shadow: 0 0 20px rgba(247,147,26,0.1);
+  }
+  .nav-item.active::before { opacity: 1; }
+
+  .nav-icon { font-size: 1.1rem; width: 22px; text-align: center; flex-shrink: 0; }
+
+  .nav-indicator {
+    margin-left: auto; width: 6px; height: 6px;
+    background: var(--btc); border-radius: 50%;
+    box-shadow: 0 0 8px var(--btc);
+    display: none;
+  }
+  .nav-item.active .nav-indicator { display: block; }
+
+  .sidebar-bottom {
+    padding: 16px 12px;
+    border-top: 1px solid var(--border);
+  }
+  .sidebar-user {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 12px; border-radius: var(--radius-sm);
+    background: var(--bg-card); border: 1px solid var(--border);
+  }
+  .user-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--btc), var(--purple));
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; font-size: 0.9rem; flex-shrink: 0;
+  }
+  .user-info { overflow: hidden; }
+  .user-name { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .user-status { font-size: 0.7rem; color: var(--green); display: flex; align-items: center; gap: 4px; }
+  .status-dot { width: 5px; height: 5px; background: var(--green); border-radius: 50%; animation: pulse-dot 2s infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.3)} }
+
+  /* ── MOBILE TOPBAR ── */
+  #topbar {
+    display: none;
+    position: fixed; top: 0; left: 0; right: 0; height: 60px;
+    background: rgba(8,13,26,0.95); backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+    align-items: center; justify-content: space-between;
+    padding: 0 16px; z-index: 200;
+  }
+  .topbar-logo {
+    font-size: 1.2rem; font-weight: 700;
+    background: linear-gradient(135deg, var(--btc), #ffd97d);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  #menu-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--text-primary); width: 38px; height: 38px;
+    border-radius: 8px; cursor: pointer; font-size: 1.1rem;
+    display: flex; align-items: center; justify-content: center;
+    transition: all var(--transition);
+  }
+  #menu-btn:hover { background: var(--bg-card); }
+
+  #sidebar-overlay {
+    display: none;
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+    z-index: 99; backdrop-filter: blur(4px);
+  }
+  #sidebar-overlay.visible { display: block; }
+
+  /* ── MAIN CONTENT ── */
+  #main {
+    margin-left: var(--sidebar-w);
+    flex: 1; min-height: 100vh;
+    padding: 32px;
+    max-width: calc(100vw - var(--sidebar-w));
+  }
+
+  /* ── PAGES ── */
+  .page { display: none; animation: page-in 0.35s ease forwards; }
+  .page.active { display: block; }
+  @keyframes page-in {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── PAGE HEADER ── */
+  .page-header { margin-bottom: 28px; }
+  .page-title { font-size: 1.8rem; font-weight: 700; letter-spacing: -0.5px; }
+  .page-subtitle { color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    transition: all var(--transition);
+    position: relative; overflow: hidden;
+  }
+  .card::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  }
+  .card:hover {
+    border-color: rgba(255,255,255,0.15);
+    background: var(--bg-card-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+
+  .card-icon {
+    width: 44px; height: 44px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem; margin-bottom: 16px;
+  }
+  .card-label { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 6px; }
+  .card-value { font-family: 'JetBrains Mono', monospace; font-size: 1.6rem; font-weight: 700; }
+  .card-sub { font-size: 0.78rem; color: var(--text-secondary); margin-top: 4px; }
+
+  .card-btc .card-icon { background: var(--btc-dim); color: var(--btc); }
+  .card-cyan .card-icon { background: var(--cyan-dim); color: var(--cyan); }
+  .card-purple .card-icon { background: var(--purple-dim); color: var(--purple); }
+  .card-green .card-icon { background: var(--green-dim); color: var(--green); }
+
+  /* ── GRID ── */
+  .grid-4 { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2,1fr); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3,1fr); gap: 16px; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 12px 24px; border-radius: var(--radius-sm);
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    border: none; transition: all var(--transition);
+    position: relative; overflow: hidden; letter-spacing: 0.3px;
+    user-select: none;
+  }
+  .btn::after {
+    content: ''; position: absolute; inset: 0;
+    background: white; opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .btn:active::after { opacity: 0.08; }
+
+  .btn-primary {
+    background: linear-gradient(135deg, var(--btc), #e07d0a);
+    color: #000; box-shadow: 0 4px 20px rgba(247,147,26,0.3);
+  }
+  .btn-primary:hover { box-shadow: var(--btc-glow); transform: translateY(-1px); }
+
+  .btn-outline {
+    background: transparent; color: var(--text-primary);
+    border: 1px solid var(--border);
+  }
+  .btn-outline:hover { border-color: var(--btc); color: var(--btc); background: var(--btc-dim); }
+
+  .btn-danger {
+    background: rgba(239,68,68,0.15); color: var(--red);
+    border: 1px solid rgba(239,68,68,0.3);
+  }
+  .btn-danger:hover { background: rgba(239,68,68,0.25); box-shadow: 0 0 20px rgba(239,68,68,0.2); }
+
+  .btn-success {
+    background: rgba(16,185,129,0.15); color: var(--green);
+    border: 1px solid rgba(16,185,129,0.3);
+  }
+  .btn-success:hover { background: rgba(16,185,129,0.25); }
+
+  .btn-lg { padding: 16px 32px; font-size: 1rem; border-radius: var(--radius); }
+  .btn-block { width: 100%; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+  /* ── INPUTS ── */
+  .form-group { margin-bottom: 18px; }
+  .form-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 8px; letter-spacing: 0.5px; text-transform: uppercase; }
+  .form-control {
+    width: 100%; padding: 13px 16px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: 'Space Grotesk', sans-serif; font-size: 0.9rem;
+    transition: all var(--transition);
+    outline: none;
+  }
+  .form-control:focus { border-color: var(--btc); box-shadow: 0 0 0 3px rgba(247,147,26,0.1); background: rgba(247,147,26,0.03); }
+  .form-control::placeholder { color: var(--text-muted); }
+  .form-control.mono { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; }
+
+  /* ── BADGE ── */
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 99px; font-size: 0.72rem; font-weight: 600;
+    letter-spacing: 0.3px;
+  }
+  .badge-pending { background: rgba(247,147,26,0.15); color: var(--btc); border: 1px solid var(--border-glow); }
+  .badge-success { background: var(--green-dim); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
+  .badge-mining { background: var(--cyan-dim); color: var(--cyan); border: 1px solid rgba(0,212,255,0.3); }
+
+  /* ── PROGRESS BAR ── */
+  .progress-wrap { background: rgba(255,255,255,0.06); border-radius: 99px; overflow: hidden; height: 8px; }
+  .progress-fill {
+    height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, var(--btc), #ffd97d);
+    transition: width 0.5s ease;
+    box-shadow: 0 0 10px rgba(247,147,26,0.5);
+    position: relative; overflow: hidden;
+  }
+  .progress-fill::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    animation: shimmer 2s infinite;
+  }
+  @keyframes shimmer { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
+
+  /* ── TOAST ── */
+  #toast-container {
+    position: fixed; bottom: 24px; right: 24px; z-index: 9998;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .toast {
+    padding: 14px 20px; border-radius: var(--radius-sm);
+    font-size: 0.88rem; font-weight: 500;
+    backdrop-filter: blur(20px);
+    animation: toast-in 0.35s ease;
+    display: flex; align-items: center; gap: 10px;
+    max-width: 320px;
+    border: 1px solid;
+  }
+  .toast-success { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.4); color: var(--text-primary); }
+  .toast-error { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: var(--text-primary); }
+  .toast-info { background: rgba(0,212,255,0.12); border-color: rgba(0,212,255,0.35); color: var(--text-primary); }
+  @keyframes toast-in { from{transform:translateX(20px);opacity:0} to{transform:translateX(0);opacity:1} }
+  @keyframes toast-out { to{transform:translateX(20px);opacity:0} }
+
+  /* ── DIVIDER ── */
+  .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+  /* ── SECTION TITLE ── */
+  .section-title { font-size: 1rem; font-weight: 700; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .section-title span { width: 3px; height: 16px; background: var(--btc); border-radius: 99px; display: inline-block; }
+
+  /* ── LIVE STATS ROW ── */
+  .live-dot { width: 7px; height: 7px; background: var(--green); border-radius: 50%; animation: pulse-dot 1.5s infinite; display: inline-block; margin-right: 6px; }
+
+  /* ── MINING PAGE ── */
+  .mining-central {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 36px;
+    text-align: center; position: relative; overflow: hidden;
+  }
+  .mining-central::before {
+    content: ''; position: absolute; inset: -50%;
+    background: radial-gradient(ellipse at center, rgba(247,147,26,0.06) 0%, transparent 60%);
+    pointer-events: none;
+  }
+
+  .mining-ring {
+    width: 160px; height: 160px; border-radius: 50%; margin: 0 auto 28px;
+    position: relative; display: flex; align-items: center; justify-content: center;
+  }
+  .mining-ring::before {
+    content: ''; position: absolute; inset: 0; border-radius: 50%;
+    border: 3px solid var(--btc-dim);
+    animation: ring-spin 3s linear infinite;
+    border-top-color: var(--btc);
+    transition: all 0.4s;
+  }
+  .mining-ring.active::before { border-top-color: var(--btc); box-shadow: var(--btc-glow); }
+  .mining-ring.inactive::before { border-top-color: transparent; animation: none; }
+
+  @keyframes ring-spin { to { transform: rotate(360deg); } }
+
+  .mining-ring-inner {
+    width: 120px; height: 120px; border-radius: 50%;
+    background: var(--btc-dim); border: 2px solid var(--border-glow);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    position: relative; z-index: 1;
+  }
+  .mining-ring-emoji { font-size: 2.2rem; }
+  .mining-ring-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-secondary); margin-top: 2px; }
+
+  .mining-status-text { font-size: 1.4rem; font-weight: 700; margin-bottom: 6px; }
+  .mining-rate { font-family: 'JetBrains Mono', monospace; color: var(--btc); font-size: 1rem; margin-bottom: 28px; }
+
+  .mining-controls { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+  /* mining log */
+  .log-box {
+    background: rgba(0,0,0,0.3); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 16px;
+    height: 200px; overflow-y: auto; font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem; color: var(--text-secondary);
+    scroll-behavior: smooth;
+  }
+  .log-box::-webkit-scrollbar { width: 4px; }
+  .log-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 99px; }
+  .log-line { padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+  .log-time { color: var(--text-muted); margin-right: 8px; }
+  .log-msg { color: var(--green); }
+  .log-warn { color: var(--btc); }
+
+  /* ── TRANSACTIONS ── */
+  .tx-list { display: flex; flex-direction: column; gap: 10px; }
+  .tx-item {
+    display: flex; align-items: center; gap: 14px;
+    padding: 14px 18px; border-radius: var(--radius-sm);
+    background: var(--bg-card); border: 1px solid var(--border);
+    transition: all var(--transition);
+  }
+  .tx-item:hover { border-color: rgba(255,255,255,0.15); background: var(--bg-card-hover); }
+  .tx-icon {
+    width: 38px; height: 38px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1rem; flex-shrink: 0;
+  }
+  .tx-icon-mining { background: var(--cyan-dim); }
+  .tx-icon-withdraw { background: var(--btc-dim); }
+  .tx-info { flex: 1; }
+  .tx-title { font-size: 0.88rem; font-weight: 600; }
+  .tx-time { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+  .tx-amount { font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; font-weight: 700; }
+  .tx-amount.pos { color: var(--green); }
+  .tx-amount.neg { color: var(--btc); }
+  .tx-empty { text-align: center; color: var(--text-muted); padding: 40px 0; font-size: 0.9rem; }
+
+  /* ── STAT ROW ── */
+  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .stat-row:last-child { border-bottom: none; }
+  .stat-key { font-size: 0.84rem; color: var(--text-secondary); }
+  .stat-val { font-family: 'JetBrains Mono', monospace; font-size: 0.9rem; font-weight: 600; }
+
+  /* ── SETTINGS TOGGLE ── */
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-label { font-size: 0.9rem; }
+  .toggle-desc { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+  .toggle {
+    position: relative; width: 46px; height: 26px;
+    background: rgba(255,255,255,0.1); border-radius: 99px;
+    cursor: pointer; transition: background var(--transition);
+    border: 1px solid var(--border); flex-shrink: 0;
+  }
+  .toggle.on { background: var(--btc); border-color: var(--btc); box-shadow: 0 0 12px rgba(247,147,26,0.4); }
+  .toggle::after {
+    content: ''; position: absolute;
+    top: 3px; left: 3px; width: 18px; height: 18px;
+    background: white; border-radius: 50%;
+    transition: transform var(--transition);
+  }
+  .toggle.on::after { transform: translateX(20px); }
+
+  /* ── PROFILE ── */
+  .profile-hero {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 36px;
+    display: flex; align-items: center; gap: 24px;
+    position: relative; overflow: hidden;
+  }
+  .profile-hero::before {
+    content: ''; position: absolute;
+    top: -60px; right: -60px; width: 200px; height: 200px;
+    background: radial-gradient(circle, var(--btc-dim) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .profile-avatar {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--btc), var(--purple));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 2rem; font-weight: 700; flex-shrink: 0;
+    box-shadow: 0 0 30px rgba(247,147,26,0.3);
+  }
+  .profile-name { font-size: 1.5rem; font-weight: 700; margin-bottom: 4px; }
+  .profile-id { font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; color: var(--text-muted); }
+
+  /* ── WALLET DISPLAY ── */
+  .wallet-display {
+    background: rgba(0,0,0,0.3); border: 1px solid var(--border-glow);
+    border-radius: var(--radius-sm); padding: 14px 16px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.78rem;
+    color: var(--btc); word-break: break-all; margin-top: 8px;
+    display: none;
+  }
+  .wallet-display.visible { display: block; }
+
+  /* ── WITHDRAW ── */
+  .min-notice {
+    background: var(--btc-dim); border: 1px solid var(--border-glow);
+    border-radius: var(--radius-sm); padding: 12px 16px;
+    font-size: 0.83rem; color: var(--btc); display: flex; align-items: center; gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  /* ── SCROLLBAR ── */
+  * { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+  /* ── GLOW TITLE ── */
+  .btc-glow-text {
+    background: linear-gradient(135deg, var(--btc), #ffd97d);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .grid-4 { grid-template-columns: repeat(2,1fr); }
+    .grid-3 { grid-template-columns: repeat(2,1fr); }
+  }
+  @media (max-width: 640px) {
+    #sidebar { transform: translateX(-100%); }
+    #sidebar.open { transform: translateX(0); }
+    #topbar { display: flex; }
+    #main { margin-left: 0; padding: 80px 16px 24px; max-width: 100vw; }
+    .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; }
+    .profile-hero { flex-direction: column; text-align: center; }
+    .mining-controls { flex-direction: column; }
+    .btn-lg { width: 100%; }
+  }
+
+  /* ── ANIMATED HASH ── */
+  .hash-ticker {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem; color: var(--text-muted);
+    overflow: hidden; white-space: nowrap;
+    margin-top: 8px;
+  }
+  .hash-ticker span { animation: scroll-hash 6s linear infinite; display: inline-block; }
+  @keyframes scroll-hash { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+
+  /* chart */
+  .mini-chart { height: 60px; display: flex; align-items: flex-end; gap: 3px; padding-top: 8px; }
+  .bar { flex: 1; background: var(--btc-dim); border-radius: 3px 3px 0 0; border-top: 2px solid var(--btc); transition: height 1s ease; min-height: 4px; }
+
+  /* ── NOTIFICATION BADGE ── */
+  .nav-badge {
+    margin-left: auto; background: var(--btc); color: #000;
+    font-size: 0.6rem; font-weight: 700; min-width: 18px; height: 18px;
+    border-radius: 99px; display: flex; align-items: center; justify-content: center;
+    padding: 0 4px;
+  }
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading-screen">
+  <div class="loader-logo">⚡ BitForge</div>
+  <div class="loader-sub">Bitcoin Mining Platform</div>
+  <div class="loader-bar-wrap"><div class="loader-bar"></div></div>
+</div>
+
+<!-- PARTICLES -->
+<div id="particles"></div>
+
+<!-- TOAST -->
+<div id="toast-container"></div>
+
+<!-- APP -->
+<div id="app">
+  <!-- TOPBAR (mobile) -->
+  <div id="topbar">
+    <div class="topbar-logo">⚡ BitForge</div>
+    <button id="menu-btn" onclick="toggleSidebar()">☰</button>
+  </div>
+  <div id="sidebar-overlay" onclick="toggleSidebar()"></div>
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">⚡ BitForge <span class="logo-badge">v2.6</span></div>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-label">Main</div>
+      <div class="nav-item active" onclick="navigate('dashboard')">
+        <span class="nav-icon">◈</span> Dashboard
+        <span class="nav-indicator"></span>
+      </div>
+      <div class="nav-item" onclick="navigate('mining')">
+        <span class="nav-icon">⛏</span> Mining
+        <span class="nav-indicator"></span>
+      </div>
+      <div class="nav-label">Finance</div>
+      <div class="nav-item" onclick="navigate('wallet')">
+        <span class="nav-icon">₿</span> Wallet
+        <span class="nav-indicator"></span>
+      </div>
+      <div class="nav-item" onclick="navigate('withdraw')">
+        <span class="nav-icon">↑</span> Withdraw
+        <span class="nav-indicator"></span>
+      </div>
+      <div class="nav-item" onclick="navigate('transactions')">
+        <span class="nav-icon">⇄</span> Transactions
+        <span id="tx-badge" style="display:none" class="nav-badge">0</span>
+        <span class="nav-indicator"></span>
+      </div>
+      <div class="nav-label">Account</div>
+      <div class="nav-item" onclick="navigate('profile')">
+        <span class="nav-icon">◎</span> Profile
+        <span class="nav-indicator"></span>
+      </div>
+      <div class="nav-item" onclick="navigate('settings')">
+        <span class="nav-icon">⚙</span> Settings
+        <span class="nav-indicator"></span>
+      </div>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="sidebar-user">
+        <div class="user-avatar" id="sb-avatar">?</div>
+        <div class="user-info">
+          <div class="user-name" id="sb-username">Miner</div>
+          <div class="user-status"><span class="status-dot"></span> Online</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main id="main">
+
+    <!-- ── DASHBOARD ── -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-header">
+        <div class="page-title">Dashboard <span class="live-dot"></span><span style="font-size:0.75rem;color:var(--text-muted);font-weight:400">Live</span></div>
+        <div class="page-subtitle">Welcome back, <span id="dash-username">Miner</span> — your mining stats updated in real-time.</div>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:20px">
+        <div class="card card-btc">
+          <div class="card-icon">₿</div>
+          <div class="card-label">BTC Balance</div>
+          <div class="card-value btc-glow-text" id="dash-balance">0.00000000</div>
+          <div class="card-sub">≈ $<span id="dash-usd">0.00</span> USD</div>
+        </div>
+        <div class="card card-cyan">
+          <div class="card-icon">⚡</div>
+          <div class="card-label">Mining Power</div>
+          <div class="card-value" style="color:var(--cyan)" id="dash-hashrate">0 TH/s</div>
+          <div class="card-sub" id="dash-mining-status">Idle</div>
+        </div>
+        <div class="card card-purple">
+          <div class="card-icon">◈</div>
+          <div class="card-label">Active Miners</div>
+          <div class="card-value" style="color:var(--purple)" id="dash-miners">0</div>
+          <div class="card-sub">Rigs connected</div>
+        </div>
+        <div class="card card-green">
+          <div class="card-icon">↑</div>
+          <div class="card-label">Total Earned</div>
+          <div class="card-value" style="color:var(--green)" id="dash-total-earned">0.00000000</div>
+          <div class="card-sub">BTC lifetime</div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="card">
+          <div class="section-title"><span></span> Mining Progress</div>
+          <div style="margin-bottom:10px">
+            <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-secondary);margin-bottom:8px">
+              <span>Block progress</span><span id="dash-progress-pct">0%</span>
+            </div>
+            <div class="progress-wrap"><div class="progress-fill" id="dash-progress" style="width:0%"></div></div>
+          </div>
+          <div class="hash-ticker"><span id="hash-ticker-content"></span></div>
+          <div style="margin-top:16px">
+            <div class="mini-chart" id="mini-chart"></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span></span> Live Statistics</div>
+          <div class="stat-row"><span class="stat-key">Session Earnings</span><span class="stat-val btc-glow-text" id="dash-session">0.00000000 BTC</span></div>
+          <div class="stat-row"><span class="stat-key">Mining Sessions</span><span class="stat-val" id="dash-sessions-count">0</span></div>
+          <div class="stat-row"><span class="stat-key">Withdrawals</span><span class="stat-val" id="dash-withdrawals-count">0</span></div>
+          <div class="stat-row"><span class="stat-key">Wallet Status</span><span class="stat-val" id="dash-wallet-status">Not Set</span></div>
+          <div class="stat-row"><span class="stat-key">Network Difficulty</span><span class="stat-val" style="color:var(--cyan)">85.43 T</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span></span> Recent Transactions</div>
+        <div id="dash-recent-tx"><div class="tx-empty">No transactions yet. Start mining to earn BTC.</div></div>
+      </div>
+    </div>
+
+    <!-- ── MINING ── -->
+    <div class="page" id="page-mining">
+      <div class="page-header">
+        <div class="page-title">⛏ Mining</div>
+        <div class="page-subtitle">Control your Bitcoin mining operation below.</div>
+      </div>
+
+      <div class="grid-2" style="margin-bottom:20px">
+        <div class="mining-central">
+          <div class="mining-ring inactive" id="mining-ring">
+            <div class="mining-ring-inner">
+              <div class="mining-ring-emoji">⛏</div>
+              <div class="mining-ring-label" id="ring-label">Stopped</div>
+            </div>
+          </div>
+          <div class="mining-status-text" id="mining-status-text">Mining Stopped</div>
+          <div class="mining-rate" id="mining-rate-text">Rate: +0.00000000 BTC/s</div>
+          <div style="margin-bottom:24px">
+            <div style="display:flex;justify-content:space-between;font-size:0.8rem;color:var(--text-secondary);margin-bottom:8px">
+              <span>Block solve progress</span><span id="mining-progress-pct">0%</span>
+            </div>
+            <div class="progress-wrap"><div class="progress-fill" id="mining-progress" style="width:0%"></div></div>
+          </div>
+          <div class="mining-controls">
+            <button class="btn btn-primary btn-lg" id="btn-start" onclick="startMining()">▶ Start Mining</button>
+            <button class="btn btn-danger btn-lg" id="btn-stop" onclick="stopMining()" disabled>◼ Stop Mining</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="card" style="margin-bottom:16px">
+            <div class="section-title"><span></span> Mining Stats</div>
+            <div class="stat-row"><span class="stat-key">Hash Rate</span><span class="stat-val" style="color:var(--cyan)" id="m-hashrate">0 TH/s</span></div>
+            <div class="stat-row"><span class="stat-key">Earnings / Block</span><span class="stat-val" id="m-earn-block">0.00000000 BTC</span></div>
+            <div class="stat-row"><span class="stat-key">Session Earned</span><span class="stat-val btc-glow-text" id="m-session">0.00000000 BTC</span></div>
+            <div class="stat-row"><span class="stat-key">Uptime</span><span class="stat-val" id="m-uptime">00:00:00</span></div>
+            <div class="stat-row"><span class="stat-key">Blocks Found</span><span class="stat-val" id="m-blocks">0</span></div>
+          </div>
+          <div class="card">
+            <div class="section-title"><span></span> Power Settings</div>
+            <div class="stat-row"><span class="stat-key">Power Mode</span><span class="badge badge-mining">Standard</span></div>
+            <div class="stat-row"><span class="stat-key">Mining Pool</span><span class="stat-val">BitForge Pool</span></div>
+            <div class="stat-row"><span class="stat-key">Algorithm</span><span class="stat-val">SHA-256</span></div>
+            <div class="stat-row"><span class="stat-key">Efficiency</span><span class="stat-val" style="color:var(--green)">98.4%</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title"><span></span> Mining Activity Log</div>
+        <div class="log-box" id="mining-log"><div class="log-line"><span class="log-time">--:--:--</span><span class="log-warn">System ready. Start mining to begin.</span></div></div>
+      </div>
+    </div>
+
+    <!-- ── WALLET ── -->
+    <div class="page" id="page-wallet">
+      <div class="page-header">
+        <div class="page-title">₿ Wallet</div>
+        <div class="page-subtitle">Manage your Bitcoin wallet address for withdrawals.</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-title"><span></span> Your Wallet Address</div>
+          <div class="form-group">
+            <label class="form-label">Bitcoin Address</label>
+            <input class="form-control mono" id="wallet-input" placeholder="bc1q... or 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2" maxlength="62">
+          </div>
+          <button class="btn btn-primary btn-block" onclick="saveWallet()">💾 Save Wallet Address</button>
+          <div class="divider"></div>
+          <div class="section-title"><span></span> Saved Address</div>
+          <div id="wallet-saved-label" style="font-size:0.82rem;color:var(--text-muted)">No wallet saved yet.</div>
+          <div class="wallet-display" id="wallet-display"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-title"><span></span> Wallet Info</div>
+          <div class="stat-row"><span class="stat-key">Balance</span><span class="stat-val btc-glow-text" id="w-balance">0.00000000 BTC</span></div>
+          <div class="stat-row"><span class="stat-key">Pending Withdrawals</span><span class="stat-val" id="w-pending">0</span></div>
+          <div class="stat-row"><span class="stat-key">Min Withdrawal</span><span class="stat-val">0.09000000 BTC</span></div>
+          <div class="stat-row"><span class="stat-key">Network Fee</span><span class="stat-val" style="color:var(--text-secondary)">0.0001 BTC</span></div>
+          <div style="margin-top:20px;padding:14px;background:var(--green-dim);border:1px solid rgba(16,185,129,0.3);border-radius:var(--radius-sm);font-size:0.82rem;color:var(--green)">
+            🔒 Your wallet address is stored locally and never transmitted to external servers.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── WITHDRAW ── -->
+    <div class="page" id="page-withdraw">
+      <div class="page-header">
+        <div class="page-title">↑ Withdraw</div>
+        <div class="page-subtitle">Withdraw your Bitcoin earnings to your wallet.</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="min-notice">⚠ Minimum withdrawal: <strong style="margin-left:4px">0.09 BTC</strong></div>
+          <div class="section-title"><span></span> Withdrawal Request</div>
+          <div class="form-group">
+            <label class="form-label">Bitcoin Address</label>
+            <input class="form-control mono" id="wd-address" placeholder="bc1q... or 1BvBMSEYstWetqTFn5Au4m4GFg7xJaNVN2">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Amount (BTC)</label>
+            <input class="form-control mono" id="wd-amount" type="number" step="0.00000001" min="0.09" placeholder="0.09000000">
+          </div>
+          <div style="display:flex;gap:10px;margin-bottom:18px">
+            <button class="btn btn-outline" style="flex:1" onclick="fillMaxWithdraw()">MAX</button>
+            <button class="btn btn-primary" style="flex:2" onclick="requestWithdraw()">↑ Withdraw Now</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;font-size:0.8rem;color:var(--text-secondary)">
+            <span>Available:</span>
+            <span class="btc-glow-text" style="font-family:'JetBrains Mono',monospace;font-weight:700" id="wd-available">0.00000000 BTC</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title"><span></span> Withdrawal History</div>
+          <div id="wd-history"><div class="tx-empty">No withdrawals yet.</div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TRANSACTIONS ── -->
+    <div class="page" id="page-transactions">
+      <div class="page-header">
+        <div class="page-title">⇄ Transactions</div>
+        <div class="page-subtitle">Complete history of your mining rewards and withdrawals.</div>
+      </div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div class="section-title" style="margin:0"><span></span> All Transactions</div>
+          <button class="btn btn-outline" style="padding:8px 16px;font-size:0.78rem" onclick="clearTransactions()">Clear All</button>
+        </div>
+        <div id="tx-list"><div class="tx-empty">No transactions yet. Start mining!</div></div>
+      </div>
+    </div>
+
+    <!-- ── PROFILE ── -->
+    <div class="page" id="page-profile">
+      <div class="page-header">
+        <div class="page-title">◎ Profile</div>
+        <div class="page-subtitle">Your account details and mining statistics.</div>
+      </div>
+
+      <div class="profile-hero" style="margin-bottom:20px">
+        <div class="profile-avatar" id="profile-avatar">M</div>
+        <div>
+          <div class="profile-name" id="profile-name">Miner</div>
+          <div class="profile-id" id="profile-id">ID: BF-000000</div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+            <span class="badge badge-mining">⚡ Active Miner</span>
+            <span class="badge badge-success">✓ Verified</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-title"><span></span> Account Info</div>
+          <div class="stat-row"><span class="stat-key">Username</span><span class="stat-val" id="p-username">Miner</span></div>
+          <div class="stat-row"><span class="stat-key">User ID</span><span class="stat-val" id="p-userid" style="font-family:'JetBrains Mono',monospace;font-size:0.78rem">BF-000000</span></div>
+          <div class="stat-row"><span class="stat-key">Join Date</span><span class="stat-val" id="p-joindate">—</span></div>
+          <div class="stat-row"><span class="stat-key">Account Type</span><span class="stat-val" style="color:var(--btc)">Standard</span></div>
+        </div>
+        <div class="card">
+          <div class="section-title"><span></span> Mining Statistics</div>
+          <div class="stat-row"><span class="stat-key">Total Earned</span><span class="stat-val btc-glow-text" id="p-total">0.00000000 BTC</span></div>
+          <div class="stat-row"><span class="stat-key">Mining Sessions</span><span class="stat-val" id="p-sessions">0</span></div>
+          <div class="stat-row"><span class="stat-key">Blocks Solved</span><span class="stat-val" id="p-blocks">0</span></div>
+          <div class="stat-row"><span class="stat-key">Withdrawals Made</span><span class="stat-val" id="p-withdrawals">0</span></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <div class="section-title"><span></span> Update Display Name</div>
+        <div style="display:flex;gap:12px">
+          <input class="form-control" id="name-input" placeholder="Enter new display name" style="flex:1">
+          <button class="btn btn-primary" onclick="updateName()">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SETTINGS ── -->
+    <div class="page" id="page-settings">
+      <div class="page-header">
+        <div class="page-title">⚙ Settings</div>
+        <div class="page-subtitle">Customize your BitForge experience.</div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="section-title"><span></span> Preferences</div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Dark Theme</div><div class="toggle-desc">Premium dark crypto interface</div></div>
+            <div class="toggle on" id="toggle-dark" onclick="toggleSetting('dark')"></div>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Notifications</div><div class="toggle-desc">Mining and withdrawal alerts</div></div>
+            <div class="toggle on" id="toggle-notif" onclick="toggleSetting('notif')"></div>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Sound Effects</div><div class="toggle-desc">Audio feedback for actions</div></div>
+            <div class="toggle" id="toggle-sound" onclick="toggleSetting('sound')"></div>
+          </div>
+          <div class="toggle-row">
+            <div><div class="toggle-label">Auto-save Wallet</div><div class="toggle-desc">Remember wallet address</div></div>
+            <div class="toggle on" id="toggle-autosave" onclick="toggleSetting('autosave')"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title"><span></span> Data Management</div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <button class="btn btn-outline btn-block" onclick="exportData()">⬇ Export Data (JSON)</button>
+            <button class="btn btn-danger btn-block" onclick="resetData()">⚠ Reset All Data</button>
+          </div>
+          <div class="divider"></div>
+          <div class="section-title"><span></span> App Info</div>
+          <div class="stat-row"><span class="stat-key">Version</span><span class="stat-val">v2.6.1</span></div>
+          <div class="stat-row"><span class="stat-key">Engine</span><span class="stat-val">SHA-256</span></div>
+          <div class="stat-row"><span class="stat-key">Storage</span><span class="stat-val">LocalStorage</span></div>
+          <div class="stat-row"><span class="stat-key">Framework</span><span class="stat-val">Vanilla JS</span></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ══════════════════════════════════════════
+//  STATE & STORAGE
+// ══════════════════════════════════════════
+const STORAGE_KEY = 'bitforge_v2';
+const BTC_PRICE = 67420;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  return null;
+}
+
+function defaultState() {
+  return {
+    balance: 0,
+    totalEarned: 0,
+    walletAddress: '',
+    transactions: [],
+    withdrawals: [],
+    sessions: 0,
+    blocksFound: 0,
+    username: 'Miner',
+    userId: 'BF-' + Math.random().toString(36).substr(2,6).toUpperCase(),
+    joinDate: new Date().toLocaleDateString('en-US', {year:'numeric',month:'long',day:'numeric'}),
+    settings: { dark: true, notif: true, sound: false, autosave: true },
+  };
+}
+
+let state = loadState() || defaultState();
+
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+// ══════════════════════════════════════════
+//  MINING ENGINE
+// ══════════════════════════════════════════
+const MINING_RATE = 0.00000248; // BTC per tick
+const MINING_TICK = 3000; // ms
+let miningActive = false;
+let miningTimer = null;
+let miningProgress = 0;
+let sessionEarned = 0;
+let miningStartTime = null;
+let uptimeTimer = null;
+let blocksMined = 0;
+let logTimer = null;
+let chartData = new Array(12).fill(0);
+
+function startMining() {
+  if (miningActive) return;
+  miningActive = true;
+  miningStartTime = Date.now();
+  sessionEarned = 0;
+  blocksMined = 0;
+  state.sessions++;
+  saveState();
+
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-stop').disabled = false;
+  document.getElementById('mining-ring').className = 'mining-ring active';
+  document.getElementById('ring-label').textContent = 'Mining';
+  document.getElementById('mining-status-text').textContent = 'Mining Active';
+  document.getElementById('mining-rate-text').textContent = 'Rate: +' + MINING_RATE.toFixed(8) + ' BTC/tick';
+  document.getElementById('dash-hashrate').textContent = '145.7 TH/s';
+  document.getElementById('dash-mining-status').textContent = '⚡ Mining Active';
+  document.getElementById('m-hashrate').textContent = '145.7 TH/s';
+  document.getElementById('dash-miners').textContent = '3';
+
+  addLog('Mining session started. Hash rate: 145.7 TH/s', 'msg');
+  addLog('Connected to BitForge Pool — SHA-256 algorithm', 'msg');
+
+  miningTimer = setInterval(miningTick, MINING_TICK);
+  uptimeTimer = setInterval(updateUptime, 1000);
+  logTimer = setInterval(generateLog, 7000);
+
+  showToast('Mining started! Earning BTC...', 'success');
+}
+
+function stopMining() {
+  if (!miningActive) return;
+  miningActive = false;
+
+  clearInterval(miningTimer);
+  clearInterval(uptimeTimer);
+  clearInterval(logTimer);
+
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-stop').disabled = true;
+  document.getElementById('mining-ring').className = 'mining-ring inactive';
+  document.getElementById('ring-label').textContent = 'Stopped';
+  document.getElementById('mining-status-text').textContent = 'Mining Stopped';
+  document.getElementById('mining-rate-text').textContent = 'Rate: +0.00000000 BTC/s';
+  document.getElementById('dash-hashrate').textContent = '0 TH/s';
+  document.getElementById('dash-mining-status').textContent = 'Idle';
+  document.getElementById('m-hashrate').textContent = '0 TH/s';
+  document.getElementById('dash-miners').textContent = '0';
+  document.getElementById('m-uptime').textContent = '00:00:00';
+
+  addLog('Mining stopped. Session earnings: ' + sessionEarned.toFixed(8) + ' BTC', 'warn');
+
+  if (sessionEarned > 0) {
+    addTransaction('Mining Reward', sessionEarned, 'mining');
+  }
+
+  saveState();
+  showToast('Mining stopped. Earnings saved.', 'info');
+  updateAllUI();
+}
+
+function miningTick() {
+  const earned = MINING_RATE + (Math.random() * 0.000001);
+  state.balance += earned;
+  state.totalEarned += earned;
+  sessionEarned += earned;
+  miningProgress = (miningProgress + (5 + Math.random()*8)) % 100;
+
+  // chart data
+  chartData.push(earned * 1000000);
+  if (chartData.length > 12) chartData.shift();
+
+  if (Math.random() < 0.15) {
+    blocksMined++;
+    state.blocksFound++;
+    addLog('Block found! Reward: ' + earned.toFixed(8) + ' BTC', 'msg');
+  }
+
+  saveState();
+  updateAllUI();
+  renderChart();
+}
+
+function updateUptime() {
+  if (!miningStartTime) return;
+  const s = Math.floor((Date.now() - miningStartTime) / 1000);
+  const h = String(Math.floor(s/3600)).padStart(2,'0');
+  const m = String(Math.floor((s%3600)/60)).padStart(2,'0');
+  const sec = String(s%60).padStart(2,'0');
+  document.getElementById('m-uptime').textContent = h + ':' + m + ':' + sec;
+}
+
+const LOG_MSGS = [
+  'Hashing block header... nonce: {n}',
+  'Submitted share — accepted by pool',
+  'Difficulty adjusted: 85.43 T',
+  'Network latency: {l}ms — optimal',
+  'Memory pool scanned — {tx} pending txs',
+  'Stratum job received — new block template',
+  'Share valid: diff {d}x over target',
+  'Temperature nominal — 68°C',
+  'Bandwidth: {b} KB/s upstream',
+  'Orphan rate: 0.2% — excellent',
+];
+
+function addLog(msg, type='msg') {
+  const box = document.getElementById('mining-log');
+  const now = new Date();
+  const t = now.toTimeString().slice(0,8);
+  const div = document.createElement('div');
+  div.className = 'log-line';
+  div.innerHTML = '<span class="log-time">' + t + '</span><span class="log-' + type + '">' + msg + '</span>';
+  box.appendChild(div);
+  if (box.children.length > 80) box.removeChild(box.children[0]);
+  box.scrollTop = box.scrollHeight;
+}
+
+function generateLog() {
+  const msg = LOG_MSGS[Math.floor(Math.random() * LOG_MSGS.length)]
+    .replace('{n}', Math.floor(Math.random() * 9999999))
+    .replace('{l}', (12 + Math.random()*8).toFixed(1))
+    .replace('{tx}', Math.floor(5000 + Math.random()*3000))
+    .replace('{d}', (1 + Math.random()*3).toFixed(2))
+    .replace('{b}', Math.floor(80 + Math.random()*40));
+  addLog(msg, 'msg');
+}
+
+// ══════════════════════════════════════════
+//  TRANSACTIONS
+// ══════════════════════════════════════════
+function addTransaction(title, amount, type) {
+  state.transactions.unshift({
+    id: Date.now(),
+    title,
+    amount,
+    type, // 'mining' | 'withdraw'
+    ts: new Date().toLocaleString(),
+  });
+  if (state.transactions.length > 200) state.transactions.pop();
+  saveState();
+  renderTransactions();
+  updateTxBadge();
+}
+
+function renderTransactions() {
+  const list = document.getElementById('tx-list');
+  const dash = document.getElementById('dash-recent-tx');
+  if (!state.transactions.length) {
+    list.innerHTML = '<div class="tx-empty">No transactions yet. Start mining!</div>';
+    dash.innerHTML = '<div class="tx-empty">No transactions yet. Start mining to earn BTC.</div>';
+    return;
+  }
+  const html = state.transactions.slice(0, 50).map(tx => `
+    <div class="tx-item">
+      <div class="tx-icon ${tx.type === 'mining' ? 'tx-icon-mining' : 'tx-icon-withdraw'}">
+        ${tx.type === 'mining' ? '⛏' : '↑'}
+      </div>
+      <div class="tx-info">
+        <div class="tx-title">${tx.title}</div>
+        <div class="tx-time">${tx.ts}</div>
+      </div>
+      <div>
+        <div class="tx-amount ${tx.type === 'mining' ? 'pos' : 'neg'}">
+          ${tx.type === 'mining' ? '+' : '-'}${tx.amount.toFixed(8)} BTC
+        </div>
+        <div style="text-align:right;margin-top:4px">
+          <span class="badge ${tx.type === 'mining' ? 'badge-mining' : 'badge-pending'}">${tx.type === 'mining' ? 'Reward' : 'Withdrawal'}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  list.innerHTML = html;
+  dash.innerHTML = state.transactions.slice(0,3).map(tx => `
+    <div class="tx-item">
+      <div class="tx-icon ${tx.type === 'mining' ? 'tx-icon-mining' : 'tx-icon-withdraw'}">
+        ${tx.type === 'mining' ? '⛏' : '↑'}
+      </div>
+      <div class="tx-info">
+        <div class="tx-title">${tx.title}</div>
+        <div class="tx-time">${tx.ts}</div>
+      </div>
+      <div class="tx-amount ${tx.type === 'mining' ? 'pos' : 'neg'}">
+        ${tx.type === 'mining' ? '+' : '-'}${tx.amount.toFixed(8)} BTC
+      </div>
+    </div>
+  `).join('');
+}
+
+function clearTransactions() {
+  if (!confirm('Clear all transaction history?')) return;
+  state.transactions = [];
+  saveState();
+  renderTransactions();
+  updateTxBadge();
+  showToast('Transaction history cleared.', 'info');
+}
+
+function updateTxBadge() {
+  const badge = document.getElementById('tx-badge');
+  const count = state.transactions.length;
+  if (count > 0) {
+    badge.style.display = 'flex';
+    badge.textContent = count > 99 ? '99+' : count;
+  } else {
+    badge.style.display = 'none';
+  }
+}
+
+// ══════════════════════════════════════════
+//  WALLET
+// ══════════════════════════════════════════
+function saveWallet() {
+  const addr = document.getElementById('wallet-input').value.trim();
+  if (addr.length < 26 || addr.length > 62) {
+    showToast('Invalid Bitcoin address length (26–62 chars).', 'error');
+    return;
+  }
+  state.walletAddress = addr;
+  saveState();
+  renderWallet();
+  showToast('Wallet address saved successfully!', 'success');
+}
+
+function renderWallet() {
+  const disp = document.getElementById('wallet-display');
+  const lbl = document.getElementById('wallet-saved-label');
+  if (state.walletAddress) {
+    disp.textContent = state.walletAddress;
+    disp.classList.add('visible');
+    lbl.textContent = 'Saved address:';
+    document.getElementById('wallet-input').value = state.walletAddress;
+    document.getElementById('dash-wallet-status').textContent = '✓ Linked';
+    document.getElementById('dash-wallet-status').style.color = 'var(--green)';
+  } else {
+    disp.classList.remove('visible');
+    lbl.textContent = 'No wallet saved yet.';
+    document.getElementById('dash-wallet-status').textContent = 'Not Set';
+    document.getElementById('dash-wallet-status').style.color = '';
+  }
+  document.getElementById('w-balance').textContent = state.balance.toFixed(8) + ' BTC';
+}
+
+// ══════════════════════════════════════════
+//  WITHDRAW
+// ══════════════════════════════════════════
+function fillMaxWithdraw() {
+  document.getElementById('wd-amount').value = state.balance.toFixed(8);
+  if (state.walletAddress) document.getElementById('wd-address').value = state.walletAddress;
+}
+
+function requestWithdraw() {
+  const addr = document.getElementById('wd-address').value.trim();
+  const amount = parseFloat(document.getElementById('wd-amount').value);
+
+  if (!addr || addr.length < 26) { showToast('Invalid Bitcoin address.', 'error'); return; }
+  if (isNaN(amount) || amount < 0.09) { showToast('Minimum withdrawal is 0.09 BTC.', 'error'); return; }
+  if (amount > state.balance) { showToast('Insufficient balance.', 'error'); return; }
+
+  state.balance -= amount;
+  const wd = {
+    id: Date.now(),
+    address: addr,
+    amount,
+    status: 'Pending',
+    ts: new Date().toLocaleString(),
+  };
+  state.withdrawals.unshift(wd);
+  addTransaction('Withdrawal Request', amount, 'withdraw');
+  saveState();
+
+  document.getElementById('wd-address').value = '';
+  document.getElementById('wd-amount').value = '';
+
+  renderWithdrawals();
+  updateAllUI();
+  showToast('Withdrawal of ' + amount.toFixed(8) + ' BTC submitted!', 'success');
+}
+
+function renderWithdrawals() {
+  const el = document.getElementById('wd-history');
+  document.getElementById('wd-available').textContent = state.balance.toFixed(8) + ' BTC';
+  document.getElementById('w-pending').textContent = state.withdrawals.filter(w=>w.status==='Pending').length;
+
+  if (!state.withdrawals.length) {
+    el.innerHTML = '<div class="tx-empty">No withdrawals yet.</div>';
+    return;
+  }
+  el.innerHTML = state.withdrawals.slice(0,20).map(w => `
+    <div class="tx-item" style="margin-bottom:8px">
+      <div class="tx-icon tx-icon-withdraw">↑</div>
+      <div class="tx-info">
+        <div class="tx-title" style="font-family:'JetBrains Mono',monospace;font-size:0.7rem">${w.address.slice(0,18)}…</div>
+        <div class="tx-time">${w.ts}</div>
+      </div>
+      <div>
+        <div class="tx-amount neg" style="text-align:right">${w.amount.toFixed(8)} BTC</div>
+        <div style="text-align:right;margin-top:4px"><span class="badge badge-pending">${w.status}</span></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ══════════════════════════════════════════
+//  UI UPDATES
+// ══════════════════════════════════════════
+function updateAllUI() {
+  // Dashboard
+  document.getElementById('dash-balance').textContent = state.balance.toFixed(8);
+  document.getElementById('dash-usd').textContent = (state.balance * BTC_PRICE).toFixed(2);
+  document.getElementById('dash-total-earned').textContent = state.totalEarned.toFixed(8);
+  document.getElementById('dash-session').textContent = sessionEarned.toFixed(8) + ' BTC';
+  document.getElementById('dash-sessions-count').textContent = state.sessions;
+  document.getElementById('dash-withdrawals-count').textContent = state.withdrawals.length;
+  document.getElementById('dash-progress-pct').textContent = Math.round(miningProgress) + '%';
+  document.getElementById('dash-progress').style.width = miningProgress + '%';
+
+  // Mining page
+  document.getElementById('mining-progress').style.width = miningProgress + '%';
+  document.getElementById('mining-progress-pct').textContent = Math.round(miningProgress) + '%';
+  document.getElementById('m-earn-block').textContent = MINING_RATE.toFixed(8) + ' BTC';
+  document.getElementById('m-session').textContent = sessionEarned.toFixed(8) + ' BTC';
+  document.getElementById('m-blocks').textContent = blocksMined;
+
+  // Wallet
+  document.getElementById('w-balance').textContent = state.balance.toFixed(8) + ' BTC';
+  document.getElementById('wd-available').textContent = state.balance.toFixed(8) + ' BTC';
+
+  // Profile
+  document.getElementById('p-total').textContent = state.totalEarned.toFixed(8) + ' BTC';
+  document.getElementById('p-sessions').textContent = state.sessions;
+  document.getElementById('p-blocks').textContent = state.blocksFound;
+  document.getElementById('p-withdrawals').textContent = state.withdrawals.length;
+
+  // Sidebar
+  document.getElementById('sb-username').textContent = state.username;
+  const initial = state.username.charAt(0).toUpperCase();
+  document.getElementById('sb-avatar').textContent = initial;
+  document.getElementById('profile-avatar').textContent = initial;
+  document.getElementById('profile-name').textContent = state.username;
+  document.getElementById('profile-id').textContent = 'ID: ' + state.userId;
+  document.getElementById('p-userid').textContent = state.userId;
+  document.getElementById('p-joindate').textContent = state.joinDate;
+  document.getElementById('dash-username').textContent = state.username;
+
+  renderWallet();
+  renderTransactions();
+  renderWithdrawals();
+  updateTxBadge();
+}
+
+function updateName() {
+  const n = document.getElementById('name-input').value.trim();
+  if (!n) { showToast('Please enter a display name.', 'error'); return; }
+  state.username = n;
+  saveState();
+  updateAllUI();
+  document.getElementById('name-input').value = '';
+  showToast('Display name updated!', 'success');
+}
+
+// ══════════════════════════════════════════
+//  HASH TICKER
+// ══════════════════════════════════════════
+function generateHashString() {
+  const chars = '0123456789abcdef';
+  let h = '';
+  for (let i = 0; i < 128; i++) h += chars[Math.floor(Math.random() * 16)];
+  return h + '  ' + h;
+}
+setInterval(() => {
+  document.getElementById('hash-ticker-content').textContent = generateHashString();
+}, 2000);
+document.getElementById('hash-ticker-content').textContent = generateHashString();
+
+// ══════════════════════════════════════════
+//  CHART
+// ══════════════════════════════════════════
+function renderChart() {
+  const el = document.getElementById('mini-chart');
+  const max = Math.max(...chartData, 1);
+  el.innerHTML = chartData.map((v,i) => {
+    const pct = Math.max(4, (v / max) * 100);
+    const active = i === chartData.length - 1;
+    return `<div class="bar" style="height:${pct}%;${active ? 'background:var(--btc-dim);border-top-color:var(--btc);box-shadow:0 0 8px rgba(247,147,26,0.4)' : ''}"></div>`;
+  }).join('');
+}
+renderChart();
+
+// ══════════════════════════════════════════
+//  SETTINGS
+// ══════════════════════════════════════════
+function toggleSetting(key) {
+  state.settings[key] = !state.settings[key];
+  saveState();
+  document.getElementById('toggle-' + (key==='dark'?'dark':key==='notif'?'notif':key==='sound'?'sound':'autosave')).classList.toggle('on', state.settings[key]);
+  showToast(key.charAt(0).toUpperCase()+key.slice(1) + ' ' + (state.settings[key] ? 'enabled' : 'disabled') + '.', 'info');
+}
+
+function syncSettings() {
+  ['dark','notif','sound','autosave'].forEach(k => {
+    const el = document.getElementById('toggle-' + (k==='autosave'?'autosave':k));
+    if (el) el.classList.toggle('on', !!state.settings[k]);
+  });
+}
+
+function exportData() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'bitforge-data.json'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('Data exported successfully!', 'success');
+}
+
+function resetData() {
+  if (!confirm('Reset ALL data? This cannot be undone.')) return;
+  if (miningActive) stopMining();
+  state = defaultState();
+  saveState();
+  updateAllUI();
+  showToast('All data has been reset.', 'info');
+}
+
+// ══════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════
+function navigate(page) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+
+  const pageEl = document.getElementById('page-' + page);
+  if (pageEl) pageEl.classList.add('active');
+
+  const navItems = document.querySelectorAll('.nav-item');
+  const pageMap = ['dashboard','mining','wallet','withdraw','transactions','profile','settings'];
+  const idx = pageMap.indexOf(page);
+  if (idx !== -1) navItems[idx].classList.add('active');
+
+  if (window.innerWidth <= 640) closeSidebar();
+  updateAllUI();
+}
+
+function toggleSidebar() {
+  document.getElementById('sidebar').classList.toggle('open');
+  document.getElementById('sidebar-overlay').classList.toggle('visible');
+}
+function closeSidebar() {
+  document.getElementById('sidebar').classList.remove('open');
+  document.getElementById('sidebar-overlay').classList.remove('visible');
+}
+
+// ══════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════
+function showToast(msg, type='info') {
+  if (!state.settings.notif && type !== 'error') return;
+  const icons = { success: '✓', error: '✕', info: 'ℹ' };
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.innerHTML = '<span>' + icons[type] + '</span><span>' + msg + '</span>';
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => {
+    el.style.animation = 'toast-out 0.3s ease forwards';
+    setTimeout(() => el.remove(), 300);
+  }, 3500);
+}
+
+// ══════════════════════════════════════════
+//  PARTICLES
+// ══════════════════════════════════════════
+function createParticles() {
+  const container = document.getElementById('particles');
+  const colors = ['#f7931a','#00d4ff','#8b5cf6','#10b981'];
+  for (let i = 0; i < 25; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size = 2 + Math.random() * 4;
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    p.style.cssText = `
+      width:${size}px; height:${size}px;
+      left:${Math.random()*100}%;
+      background:${color};
+      box-shadow:0 0 ${size*2}px ${color};
+      animation-duration:${12+Math.random()*20}s;
+      animation-delay:${Math.random()*15}s;
+    `;
+    container.appendChild(p);
+  }
+}
+
+// ══════════════════════════════════════════
+//  PROFILE PAGE INIT
+// ══════════════════════════════════════════
+function renderProfilePage() {
+  document.getElementById('p-username').textContent = state.username;
+  document.getElementById('p-userid').textContent = state.userId;
+  document.getElementById('p-joindate').textContent = state.joinDate;
+}
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+window.addEventListener('load', () => {
+  createParticles();
+
+  setTimeout(() => {
+    document.getElementById('loading-screen').classList.add('hidden');
+  }, 2000);
+
+  syncSettings();
+  updateAllUI();
+  renderProfilePage();
+
+  // Real-time dashboard refresh
+  setInterval(() => {
+    if (document.getElementById('page-dashboard').classList.contains('active')) {
+      // Animate counters slightly
+      const rand = Math.random();
+      if (rand < 0.3) renderChart();
+    }
+  }, 5000);
+});
+</script>
+</body>
+</html>
